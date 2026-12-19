@@ -53,21 +53,21 @@ export default function Contact() {
 
     setLoading(true);
     try {
-      const res = await fetch("https://api.web3forms.com/submit", {
+      const res = await fetch("https://formsubmit.co/ajax/doxphillipx@gmail.com", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
-          access_key: "f9b36396-4798-4702-9c35-1d3db6c881a7",
           name: name.trim(),
           email: email.trim(),
           phone: phone.trim(),
           message: message.trim(),
-          subject: "New Contact Enquiry — Tripathi Enterprise Website",
-          from_name: "Tripathi Enterprise Website",
+          _subject: "New Contact Enquiry — Tripathi Enterprise Website",
+          _template: "table",
+          _captcha: "false",
         }),
       });
       const result = await res.json();
-      if (result.success) {
+      if (result.success === "true" || result.success === true) {
         setSubmitted(true);
       } else {
         alert(result.message || "Submission failed. Please try again or email us directly.");
