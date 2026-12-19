@@ -6,31 +6,91 @@ export default function Contact() {
   const [agreed, setAgreed] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState<{ [k: string]: string }>({});
+
+  const emailRe = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+  const phoneRe = /^[6-9]\d{9}$/; // Indian mobile: starts 6-9, exactly 10 digits
+
+  function normalizePhone(raw: string): string {
+    let p = raw.replace(/[\s\-()]/g, "");
+    if (p.startsWith("+91")) p = p.slice(3);
+    else if (p.startsWith("91") && p.length === 12) p = p.slice(2);
+    return p;
+  }
+
+  function validate(name: string, email: string, phone: string, message: string) {
+    const errs: { [k: string]: string } = {};
+    if (!name.trim()) errs.name = "Please enter your full name.";
+    else if (name.trim().length < 2) errs.name = "Name must be at least 2 characters.";
+
+    if (!email.trim()) errs.email = "Please enter your email address.";
+    else if (!emailRe.test(email.trim())) errs.email = "Please enter a valid email address (e.g. name@example.com).";
+
+    const p = normalizePhone(phone);
+    if (!p) errs.phone = "Please enter your phone number.";
+    else if (!/^\d+$/.test(p)) errs.phone = "Phone number should contain only digits.";
+    else if (!phoneRe.test(p)) errs.phone = "Enter a valid 10-digit Indian mobile number (starting 6-9).";
+
+    if (!message.trim()) errs.message = "Please enter a message.";
+    else if (message.trim().length < 10) errs.message = "Message must be at least 10 characters.";
+
+    return errs;
+  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!agreed) return;
-    setLoading(true);
     const form = e.currentTarget;
     const data = new FormData(form);
+    const name = String(data.get("name") || "");
+    const email = String(data.get("email") || "");
+    const phone = String(data.get("phone") || "");
+    const message = String(data.get("message") || "");
+
+    const errs = validate(name, email, phone, message);
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
+    setLoading(true);
     try {
-      await fetch("https://api.web3forms.com/submit", {
+      const res = await fetch("https://api.web3forms.com/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
         body: JSON.stringify({
           access_key: "f9b36396-4798-4702-9c35-1d3db6c881a7",
-          name: data.get("name"),
-          email: data.get("email"),
-          phone: data.get("phone"),
-          message: data.get("message"),
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          message: message.trim(),
+          subject: "New Contact Enquiry — Tripathi Enterprise Website",
+          from_name: "Tripathi Enterprise Website",
         }),
       });
-      setSubmitted(true);
+      const result = await res.json();
+      if (result.success) {
+        setSubmitted(true);
+      } else {
+        alert(result.message || "Submission failed. Please try again or email us directly.");
+      }
     } catch {
       alert("Something went wrong. Please try again or email us directly.");
     }
     setLoading(false);
   }
+
+  const inputCls = (field: string) =>
+    `w-full px-4 py-3 border rounded-lg focus:outline-none focus:ring-1 transition-colors ${
+      errors[field]
+        ? "border-red-400 focus:border-red-500 focus:ring-red-400"
+        : "border-gray-200 focus:border-[var(--gold)] focus:ring-[var(--gold)]"
+    }`;
+
+  const ErrMsg = ({ field }: { field: string }) =>
+    errors[field] ? (
+      <p className="text-red-500 text-xs mt-1.5 flex items-center gap-1">
+        <span>⚠</span> {errors[field]}
+      </p>
+    ) : null;
 
   return (
     <>
@@ -52,26 +112,34 @@ export default function Contact() {
                   <p className="text-green-700">We&apos;ve received your message and will get back to you within 24 hours.</p>
                 </div>
               ) : (
-                <form onSubmit={handleSubmit} className="space-y-6">
+                <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                   <div>
                     <label htmlFor="name" className="block text-sm font-semibold text-[var(--navy)] mb-2">Full Name *</label>
-                    <input type="text" id="name" name="name" required
-                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)] transition-colors" />
+                    <input type="text" id="name" name="name" required minLength={2} maxLength={100}
+                      placeholder="Your full name"
+                      className={inputCls("name")} />
+                    <ErrMsg field="name" />
                   </div>
                   <div>
                     <label htmlFor="email" className="block text-sm font-semibold text-[var(--navy)] mb-2">Email Address *</label>
                     <input type="email" id="email" name="email" required
-                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)] transition-colors" />
+                      placeholder="name@example.com"
+                      className={inputCls("email")} />
+                    <ErrMsg field="email" />
                   </div>
                   <div>
                     <label htmlFor="phone" className="block text-sm font-semibold text-[var(--navy)] mb-2">Phone Number *</label>
-                    <input type="tel" id="phone" name="phone" required
-                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)] transition-colors" />
+                    <input type="tel" id="phone" name="phone" required inputMode="tel"
+                      placeholder="10-digit mobile number (e.g. 9876543210)"
+                      className={inputCls("phone")} />
+                    <ErrMsg field="phone" />
                   </div>
                   <div>
                     <label htmlFor="message" className="block text-sm font-semibold text-[var(--navy)] mb-2">Message *</label>
-                    <textarea id="message" name="message" rows={5} required
-                      className="w-full px-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:border-[var(--gold)] focus:ring-1 focus:ring-[var(--gold)] transition-colors resize-none" />
+                    <textarea id="message" name="message" rows={5} required minLength={10} maxLength={2000}
+                      placeholder="How can we help you?"
+                      className={`${inputCls("message")} resize-none`} />
+                    <ErrMsg field="message" />
                   </div>
                   {/* T&C Checkbox — CRM Required */}
                   <div className="flex items-start gap-3">
